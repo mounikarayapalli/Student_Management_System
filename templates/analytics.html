@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Analytics - StudentHub</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <a href="{{ url_for('students.home') }}" class="brand">
+            <span class="brand-icon">S</span>
+            <span>StudentHub</span>
+        </a>
+
+        <p class="menu-label">MAIN MENU</p>
+        <a href="{{ url_for('students.home') }}" class="menu-item">
+            <span>▦</span> Dashboard
+        </a>
+        <a href="{{ url_for('students.home') }}#students-section" class="menu-item">
+            <span>♙</span> Students
+        </a>
+        <a href="{{ url_for('academic.courses') }}" class="menu-item">
+            <span>📚</span> Courses & Catalog
+        </a>
+        <a href="{{ url_for('academic.analytics') }}" class="menu-item active">
+            <span>📊</span> Analytics
+        </a>
+        <a href="{{ url_for('students.bulk_operations') }}" class="menu-item">
+            <span>⚡</span> Bulk Operations
+        </a>
+
+        <div class="sidebar-footer mt-auto">
+            <div class="profile-avatar">{{ (current_user or 'A')[0]|upper }}</div>
+            <div class="flex-grow-1 overflow-hidden">
+                <strong>{{ current_user or 'Guest' }}</strong>
+                <small class="d-block text-capitalize">{{ current_role or 'User' }} Portal</small>
+            </div>
+            {% if is_authenticated %}
+                <a href="{{ url_for('auth.logout') }}" class="text-white text-decoration-none ms-2" title="Sign Out">↪</a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb-text">Institutional Insights</p>
+                <h1>Academic Performance & Analytics</h1>
+            </div>
+        </header>
+
+        <!-- KPI Metrics -->
+        <section class="stats-grid mb-4">
+            <div class="stat-card">
+                <div class="stat-icon blue">♙</div>
+                <p>Total Enrolled</p>
+                <h3>{{ total_students }}</h3>
+                <small>Students in database</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon green">★</div>
+                <p>Mean Institutional GPA</p>
+                <h3>{{ avg_gpa }}</h3>
+                <small>Scale of 4.00</small>
+            </div>
+        </section>
+
+        <!-- Analytics Visualizations -->
+        <section class="charts-grid">
+            <div class="chart-card">
+                <h3>Grade & Performance Distribution</h3>
+                <p>Frequency of academic grades awarded across all courses</p>
+                <div class="chart-wrapper">
+                    <canvas id="gradeChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>Department Breakdown</h3>
+                <p>Total students distributed by engineering department</p>
+                <div class="chart-wrapper">
+                    <canvas id="analyticsDeptChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Popular Courses Section -->
+        <section class="content-card mt-4">
+            <h2 class="h5 mb-3">Top Enrolled Courses</h2>
+            <div class="table-responsive">
+                <table class="table student-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>COURSE CODE</th>
+                            <th>COURSE NAME</th>
+                            <th>TOTAL GRADES LOGGED</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in popular_courses %}
+                            <tr>
+                                <td><span class="badge bg-light text-primary border">{{ c[0] }}</span></td>
+                                <td><strong>{{ c[1] }}</strong></td>
+                                <td>{{ c[2] }} records</td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center py-3 text-muted">No course grade records available.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    // 1. Grade Chart
+    const gradeLabels = {{ grade_distribution|map(attribute=0)|list|tojson }};
+    const gradeCounts = {{ grade_distribution|map(attribute=1)|list|tojson }};
+
+    const ctxGrade = document.getElementById('gradeChart');
+    if (ctxGrade && gradeLabels.length > 0) {
+        new Chart(ctxGrade, {
+            type: 'bar',
+            data: {
+                labels: gradeLabels,
+                datasets: [{
+                    label: 'Number of Students',
+                    data: gradeCounts,
+                    backgroundColor: '#4778f5',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // 2. Department Breakdown
+    const deptLabels = {{ dept_distribution|map(attribute=0)|list|tojson }};
+    const deptCounts = {{ dept_distribution|map(attribute=1)|list|tojson }};
+
+    const ctxDept = document.getElementById('analyticsDeptChart');
+    if (ctxDept && deptLabels.length > 0) {
+        new Chart(ctxDept, {
+            type: 'pie',
+            data: {
+                labels: deptLabels,
+                datasets: [{
+                    data: deptCounts,
+                    backgroundColor: ['#4778f5', '#169b43', '#8e54e9', '#f39c12', '#e74c3c'],
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    }
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

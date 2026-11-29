@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Management System - Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Chart.js for Analytics Visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <a href="{{ url_for('students.home') }}" class="brand">
+            <span class="brand-icon">S</span>
+            <span>StudentHub</span>
+        </a>
+
+        <p class="menu-label">MAIN MENU</p>
+        <a href="{{ url_for('students.home') }}" class="menu-item active">
+            <span>▦</span> Dashboard
+        </a>
+        <a href="#students-section" class="menu-item">
+            <span>♙</span> Students
+        </a>
+        <a href="{{ url_for('academic.courses') }}" class="menu-item">
+            <span>📚</span> Courses & Catalog
+        </a>
+        <a href="{{ url_for('academic.analytics') }}" class="menu-item">
+            <span>📊</span> Analytics
+        </a>
+        <a href="{{ url_for('students.bulk_operations') }}" class="menu-item">
+            <span>⚡</span> Bulk Operations
+        </a>
+
+        <div class="sidebar-footer mt-auto">
+            <div class="profile-avatar">{{ (current_user or 'A')[0]|upper }}</div>
+            <div class="flex-grow-1 overflow-hidden">
+                <strong>{{ current_user or 'Guest' }}</strong>
+                <small class="d-block text-capitalize">{{ current_role or 'User' }} Portal</small>
+            </div>
+            {% if is_authenticated %}
+                <a href="{{ url_for('auth.logout') }}" class="text-white text-decoration-none ms-2" title="Sign Out">↪</a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb-text">Management Portal / Dashboard</p>
+                <h1>Student Management & Analytics</h1>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('students.export_csv', search=search, department=selected_dept) }}" class="btn-export">
+                    <span>📥</span> Export CSV
+                </a>
+                <div class="admin-badge">
+                    <span class="status-dot"></span>
+                    {{ current_role|capitalize if current_role else 'Admin' }} Mode
+                </div>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="mb-3">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Welcome Section -->
+        <section class="welcome-card">
+            <div>
+                <p class="welcome-label">ACADEMIC OVERVIEW</p>
+                <h2>Welcome back, {{ current_user or 'Administrator' }}!</h2>
+                <p>Manage student records, track academic progress, and analyze institutional metrics seamlessly.</p>
+            </div>
+            <div class="welcome-symbol">✦</div>
+        </section>
+
+        <!-- Statistics Cards -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon blue">♙</div>
+                <p>Total Students</p>
+                <h3>{{ total_students }}</h3>
+                <small>Enrolled in system</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon green">✓</div>
+                <p>Active Students</p>
+                <h3>{{ active_students }}</h3>
+                <small>In good standing</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon purple">📚</div>
+                <p>Active Courses</p>
+                <h3>{{ total_courses }}</h3>
+                <small>Academic programs</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon blue">★</div>
+                <p>Average GPA</p>
+                <h3>{{ avg_gpa }}</h3>
+                <small>Overall performance</small>
+            </div>
+        </section>
+
+        <!-- Analytics Visualizations (Feature 4) -->
+        <section class="charts-grid">
+            <div class="chart-card">
+                <h3>Department Enrollment Distribution</h3>
+                <p>Students categorized by academic department</p>
+                <div class="chart-wrapper">
+                    <canvas id="deptChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>Student Status Breakdown</h3>
+                <p>Active vs. inactive academic standing</p>
+                <div class="chart-wrapper">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Student Table & Operations -->
+        <section class="content-card" id="students-section">
+            <div class="section-heading mb-3">
+                <div>
+                    <h2>Student Directory</h2>
+                    <p>Search, filter, edit, and organize student records.</p>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('students.bulk_operations') }}" class="btn btn-outline-secondary">
+                        ⚡ Bulk Import/Export
+                    </a>
+                    <a href="{{ url_for('students.add_student') }}" class="btn btn-primary add-button">
+                        + Add Student
+                    </a>
+                </div>
+            </div>
+
+            <!-- Enhanced Filters & Sorting Toolbar (Feature 2) -->
+            <form method="GET" action="{{ url_for('students.home') }}" class="filters-card">
+                <div class="filters-row">
+                    <div class="filter-input">
+                        <input type="search" name="search" value="{{ search }}" class="form-control"
+                               placeholder="Search name, email, or phone...">
+                    </div>
+
+                    <div class="filter-select">
+                        <select name="department" class="form-select" onchange="this.form.submit()">
+                            <option value="">All Departments</option>
+                            {% for dept in departments %}
+                                <option value="{{ dept }}" {% if selected_dept == dept %}selected{% endif %}>{{ dept }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="filter-select">
+                        <select name="status" class="form-select" onchange="this.form.submit()">
+                            <option value="">All Statuses</option>
+                            <option value="Active" {% if selected_status == 'Active' %}selected{% endif %}>Active</option>
+                            <option value="Inactive" {% if selected_status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-select">
+                        <select name="sort_by" class="form-select" onchange="this.form.submit()">
+                            <option value="id" {% if sort_by == 'id' %}selected{% endif %}>Sort: ID</option>
+                            <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Sort: Name</option>
+                            <option value="gpa" {% if sort_by == 'gpa' %}selected{% endif %}>Sort: GPA</option>
+                            <option value="department" {% if sort_by == 'department' %}selected{% endif %}>Sort: Dept</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-select" style="max-width: 110px;">
+                        <select name="order" class="form-select" onchange="this.form.submit()">
+                            <option value="desc" {% if order == 'desc' %}selected{% endif %}>Desc</option>
+                            <option value="asc" {% if order == 'asc' %}selected{% endif %}>Asc</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Filter</button>
+                    {% if search or selected_dept or selected_status or sort_by != 'id' %}
+                        <a href="{{ url_for('students.home') }}" class="btn btn-outline-secondary">Reset</a>
+                    {% endif %}
+                </div>
+            </form>
+
+            <!-- Table View -->
+            <div class="table-responsive">
+                <table class="table student-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>STUDENT NAME</th>
+                            <th>CONTACT DETAILS</th>
+                            <th>DEPARTMENT / COURSE</th>
+                            <th>GPA</th>
+                            <th>STATUS</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                            <tr>
+                                <td>#{{ student[0] }}</td>
+                                <td>
+                                    <strong>{{ student[1] }}</strong>
+                                </td>
+                                <td>
+                                    <div>{{ student[2] }}</div>
+                                    <small class="text-muted">{{ student[3] }}</small>
+                                </td>
+                                <td>
+                                    <div>{{ student[4] or 'Computer Science' }}</div>
+                                    <small class="text-muted">{{ student[5] or 'B.Tech' }}</small>
+                                </td>
+                                <td>
+                                    <span class="gpa-pill">{{ "%.2f"|format(student[6]|float) if student[6] is not none else '3.50' }}</span>
+                                </td>
+                                <td>
+                                    <span class="status-badge {% if student[7] == 'Active' %}status-active{% else %}status-inactive{% endif %}">
+                                        ● {{ student[7] or 'Active' }}
+                                    </span>
+                                </td>
+                                <td class="action-cell">
+                                    <a href="{{ url_for('students.view_student', student_id=student[0]) }}"
+                                       class="action-button view-button" title="View Profile">
+                                        <span>◉</span> View
+                                    </a>
+                                    <a href="{{ url_for('students.edit_student', student_id=student[0]) }}"
+                                       class="action-button edit-button" title="Edit Student">
+                                        <span>✎</span> Edit
+                                    </a>
+                                    {% if current_role == 'admin' %}
+                                        <form method="POST"
+                                              action="{{ url_for('students.delete_student', student_id=student[0]) }}"
+                                              class="delete-form"
+                                              onsubmit="return confirm('Are you sure you want to delete student #{{ student[0] }} ({{ student[1] }})?');">
+                                            <button type="submit" class="action-button delete-button" title="Delete Student">
+                                                <span>⌫</span>
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center py-5">
+                                    <p class="text-muted mb-2">No students match your filter criteria.</p>
+                                    <a href="{{ url_for('students.home') }}" class="btn btn-sm btn-outline-primary">Clear Filters</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination Bar (Feature 2) -->
+            <div class="pagination-wrapper">
+                <div class="text-muted small">
+                    Showing {{ students|length }} of {{ total_matching }} matching records (Total: {{ total_students }})
+                </div>
+
+                {% if total_pages > 1 %}
+                    <nav aria-label="Student pagination">
+                        <ul class="pagination pagination-custom pagination-sm mb-0">
+                            <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                                <a class="page-link" href="{{ url_for('students.home', page=page-1, search=search, department=selected_dept, status=selected_status, sort_by=sort_by, order=order) }}">Previous</a>
+                            </li>
+
+                            {% for p in range(1, total_pages + 1) %}
+                                <li class="page-item {% if p == page %}active{% endif %}">
+                                    <a class="page-link" href="{{ url_for('students.home', page=p, search=search, department=selected_dept, status=selected_status, sort_by=sort_by, order=order) }}">{{ p }}</a>
+                                </li>
+                            {% endfor %}
+
+                            <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                                <a class="page-link" href="{{ url_for('students.home', page=page+1, search=search, department=selected_dept, status=selected_status, sort_by=sort_by, order=order) }}">Next</a>
+                            </li>
+                        </ul>
+                    </nav>
+                {% endif %}
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            StudentHub &copy; 2026. Student Management System.
+        </footer>
+    </main>
+</div>
+
+<!-- Chart.js Initialization -->
+<script>
+    const deptLabels = {{ dept_labels|tojson }};
+    const deptCounts = {{ dept_counts|tojson }};
+    const statusLabels = {{ status_labels|tojson }};
+    const statusCounts = {{ status_counts|tojson }};
+
+    // 1. Department Chart (Doughnut)
+    const ctxDept = document.getElementById('deptChart');
+    if (ctxDept && deptLabels.length > 0) {
+        new Chart(ctxDept, {
+            type: 'doughnut',
+            data: {
+                labels: deptLabels,
+                datasets: [{
+                    data: deptCounts,
+                    backgroundColor: ['#4778f5', '#169b43', '#8e54e9', '#f39c12', '#e74c3c', '#1abc9c'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                }
+            }
+        });
+    }
+
+    // 2. Status Chart (Bar)
+    const ctxStatus = document.getElementById('statusChart');
+    if (ctxStatus && statusLabels.length > 0) {
+        new Chart(ctxStatus, {
+            type: 'bar',
+            data: {
+                labels: statusLabels,
+                datasets: [{
+                    label: 'Students',
+                    data: statusCounts,
+                    backgroundColor: ['#169b43', '#a0aec0'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
